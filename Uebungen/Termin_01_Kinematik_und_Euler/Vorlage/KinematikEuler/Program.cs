@@ -93,15 +93,121 @@ internal class Program
     }
 
     /// <summary>
-    /// Stufe B: Track A - Hydraulikzylinder-Endlagendämpfung (Gerüst).
+    /// Stufe B: Track A - Parameterstudie zur Schrittweitenstabilität & CSV-Export.
     /// </summary>
     private static void RunTrackA_HydraulicCylinder()
     {
-        Console.WriteLine("\n--- [Stufe B Track A] Hydraulikzylinder-Endlagendämpfung ---");
-        Console.WriteLine("// TODO: [Stufe B Track A] Implementieren Sie:");
-        Console.WriteLine("   1. HydraulicCylinderModel mit Kraft F_vor = 60 kN und Blendenreibung.");
-        Console.WriteLine("   2. Vergleich Euler vs. Heun (RK2) bei dt in {10µs, 100µs, 500µs, 2ms}.");
-        Console.WriteLine("   3. CSV-Export nach simulation_cylinder.csv.");
+        // ---------- Überschrift ----------
+        Console.WriteLine("\n==========================================================================");
+        Console.WriteLine("  Track A: Hydraulikzylinder-Endlagendämpfung & Stabilitätsstudie");
+        Console.WriteLine("==========================================================================");
+
+        // ---------- Simulationsparameter ----------
+        double tEnd = 0.10; // Simulationsdauer 100 ms laut Aufgabenblatt
+        double[] dtValues = [10e-6, 100e-6, 500e-6, 2e-3]; // Schrittweiten: 10µs, 100µs, 500µs, 2ms
+
+        // ---------- Tabellenkopf ----------
+        Console.WriteLine("\nASCII-ÜBERSICHTSTABELLE: SPITZENWERTE & STABILITÄT (t_end = 0.10s)");
+        Console.WriteLine("+-----------+------------+------------+---------------+---------------+");
+        Console.WriteLine("| Solver    | dt         | x_max [m]  | a_min [m/s^2] | Status        |");
+        Console.WriteLine("+-----------+------------+------------+---------------+---------------+");
+
+        // 1. Parameterstudie über alle Schrittweiten für Euler und Heun
+        //    -> 2 Solver x 4 Schrittweiten = 8 Simulationsläufe, je Lauf eine Tabellenzeile
+        foreach (var solverName in new[] { "Euler", "Heun" })
+        {
+            foreach (double dt in dtValues)
+            {
+                // Startzustand: Kolben in Ruhe bei x = 0
+                var state = new CylinderState(Time: 0.0, X: 0.0, V: 0.0);
+
+                // Größen, die während des Laufs mitgeführt werden
+                double xMax = 0.0;             // maximale Position [m]
+                double aMin = double.MaxValue; // kleinste Beschleunigung = stärkste Verzögerung [m/s^2]
+                bool isExploded = false;       // wird true, wenn die Rechnung instabil wird
+
+                // Anzahl der Zeitschritte (aufgerundet, damit tEnd sicher erreicht wird)
+                int steps = (int)Math.Ceiling(tEnd / dt);
+
+                for (int i = 0; i < steps; i++)
+                {
+                    // Beschleunigung im aktuellen Zustand auswerten
+                    // (die Ableitung der Position wird nicht gebraucht, daher "_")
+                    var (_, a) = HydraulicCylinderModel.ComputeDerivatives(state.Time, state);
+
+                    // Extremwerte mitführen
+                    if (a < aMin) aMin = a;
+                    if (state.X > xMax) xMax = state.X;
+
+                    // Numerische Explosion / Instabilität abfangen (NaN oder astronomische Werte).
+                    // Grenzen: Position > 10 m (Hub ist nur 0,8 m) oder Geschwindigkeit > 1000 m/s
+                    // (erwartet sind etwa 30 m/s) sind physikalisch unmöglich.
+                    if (double.IsNaN(state.X) || Math.Abs(state.X) > 10.0 || Math.Abs(state.V) > 1000.0)
+                    {
+                        isExploded = true;
+                        break; // Lauf abbrechen, weiterrechnen wäre sinnlos
+                    }
+
+                    // Integrationsschritt mit dem gewählten Solver; der neue Zustand ersetzt den alten
+                    state = (solverName == "Euler")
+                        ? EulerSolver.Step(state, dt)
+                        : HeunSolver.Step(state, dt);
+                }
+
+                // Schrittweite als lesbarer Text für die Tabelle
+                string dtStr = dt switch
+                {
+                    10e-6 => "10 µs",
+                    100e-6 => "100 µs",
+                    500e-6 => "500 µs",
+                    2e-3 => "2 ms",
+                    _ => $"{dt:G} s" // Rückfallwert für unbekannte Schrittweiten
+                };
+
+                // Tabellenzeile ausgeben
+                // Formatierung: ,-9 = linksbündig in 9 Zeichen | ,10:F4 = rechtsbündig, 10 Zeichen, 4 Nachkommastellen
+                if (isExploded)
+                {
+                    // Instabiler Lauf: keine sinnvollen Werte vorhanden
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine($"| {solverName,-9} | {dtStr,-10} | {'-',-10} | {'-',-13} | INSTABIL      |");
+                    Console.ResetColor();
+                }
+                else
+                {
+                    // Stabiler Lauf: Spitzenwerte ausgeben
+                    Console.WriteLine($"| {solverName,-9} | {dtStr,-10} | {xMax,10:F4} | {aMin,13:F1} | Stabil        |");
+                }
+            }
+
+            // Trennlinie nach den vier Schrittweiten eines Solvers
+            Console.WriteLine("+-----------+------------+------------+---------------+---------------+");
+        }
+
+ 
+
+        // 2. CSV-Export der Trajektoriedaten für den Referenzfall (Heun mit dt = 10 µs)
+        string csvPath = "simulation_cylinder.csv";
+        Console.WriteLine($"\nSchreibe Trajektoriendaten (Heun, dt = 10 µs) nach '{csvPath}'...");
+
+        using (var writer = new StreamWriter(csvPath))
+        {
+            // Kopfzeile mit Semikolon passend zu den Daten
+            writer.WriteLine("t;x;v;a;F_daempf");
+            var state = new CylinderState(0.0, 0.0, 0.0);
+            double dtCsv = 10e-6;
+            int totalSteps = (int)Math.Ceiling(tEnd / dtCsv);
+
+            for (int i = 0; i <= totalSteps; i++)
+            {
+                var (_, a) = HydraulicCylinderModel.ComputeDerivatives(state.Time, state);
+                double fDaempf = HydraulicCylinderModel.CalculateDampingForce(state.X, state.V);
+
+                // Deutsche Formatierung: Dezimalkomma und Semikolon als Trenner
+                writer.WriteLine($"{state.Time:F6};{state.X:F6};{state.V:F6};{a:F4};{fDaempf:F2}");
+                state = HeunSolver.Step(state, dtCsv);
+            }
+        }
     }
 
     /// <summary>
