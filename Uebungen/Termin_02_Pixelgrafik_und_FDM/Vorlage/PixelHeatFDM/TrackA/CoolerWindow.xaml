@@ -1,0 +1,61 @@
+<Window x:Class="PixelHeatFDM.TrackA.CoolerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Track A – CPU-Kühlkörper-Optimizer" Height="860" Width="1280"
+        Background="#1E1E1E" Foreground="White">
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Margin" Value="0,2"/>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Margin" Value="0,3"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="0,3,6,3"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="380"/>
+        </Grid.ColumnDefinitions>
+
+        <Viewbox Grid.Column="0" Stretch="Uniform">
+            <Image x:Name="HeatImage" Width="800" Height="800"
+                   RenderOptions.BitmapScalingMode="NearestNeighbor"
+                   MouseMove="HeatImage_MouseMove"/>
+        </Viewbox>
+
+        <StackPanel Grid.Column="1" Margin="14,0,0,0">
+            <TextBlock Text="CPU-Maximaltemperatur" FontSize="14" Foreground="#AAAAAA"/>
+            <TextBlock x:Name="TxtTmax" Text="25.0 °C" FontSize="40" FontWeight="Bold"/>
+            <TextBlock x:Name="TxtTime" Text="t = 0.000 s"/>
+            <TextBlock x:Name="TxtStatus" Text="" FontWeight="Bold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TxtProbe" Text="Maus über Bild: Material / Temperatur" Foreground="#AAAAAA"/>
+
+            <Separator Margin="0,8"/>
+            <TextBlock Text="Kühlung" FontWeight="Bold"/>
+            <RadioButton x:Name="RbFan" Content="Lüfter normal (h = 250 W/m²K)" IsChecked="True" Click="Cooling_Click"/>
+            <RadioButton x:Name="RbNoFan" Content="Lüfterausfall (h = 20 W/m²K)" Click="Cooling_Click"/>
+
+            <Separator Margin="0,8"/>
+            <TextBlock x:Name="TxtDt" Text="Δt"/>
+            <Slider x:Name="SlDt" Minimum="0.1" Maximum="2.5" Value="0.9" TickFrequency="0.1"
+                    IsSnapToTickEnabled="True" ValueChanged="SlDt_ValueChanged"/>
+            <TextBlock Text="(Faktor × Δt_krit; &gt; 1,0 → numerische Explosion)" Foreground="#AAAAAA"/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="BtnRun" Content="Pause" Click="BtnRun_Click"/>
+                <Button Content="Reset" Click="BtnReset_Click"/>
+                <Button x:Name="BtnStudy" Content="Stabilitätsstudie" Click="BtnStudy_Click"/>
+            </StackPanel>
+
+            <TextBox x:Name="LogBox" Height="330" Margin="0,6,0,0" IsReadOnly="True"
+                     TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     Background="#111111" Foreground="#DDDDDD" FontFamily="Consolas" FontSize="11"/>
+        </StackPanel>
+    </Grid>
+</Window>

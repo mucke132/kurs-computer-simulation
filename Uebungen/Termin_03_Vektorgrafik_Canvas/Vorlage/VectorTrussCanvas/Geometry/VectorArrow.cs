@@ -104,8 +104,10 @@ public static class VectorArrow
         // 1. Maßhilfslinien (senkrecht von den Knoten zur Maßlinie)
         canvas.Children.Add(new Line
         {
-            X1 = p1.X, Y1 = p1.Y + 4,
-            X2 = p1.X, Y2 = yScreen + 6,
+            X1 = p1.X,
+            Y1 = p1.Y + 4,
+            X2 = p1.X,
+            Y2 = yScreen + 6,
             Stroke = strokeColor,
             StrokeThickness = 1.0,
             StrokeDashArray = new DoubleCollection { 2, 2 }
@@ -113,8 +115,10 @@ public static class VectorArrow
 
         canvas.Children.Add(new Line
         {
-            X1 = p2.X, Y1 = p2.Y + 4,
-            X2 = p2.X, Y2 = yScreen + 6,
+            X1 = p2.X,
+            Y1 = p2.Y + 4,
+            X2 = p2.X,
+            Y2 = yScreen + 6,
             Stroke = strokeColor,
             StrokeThickness = 1.0,
             StrokeDashArray = new DoubleCollection { 2, 2 }
@@ -123,8 +127,10 @@ public static class VectorArrow
         // 2. Horizontale Maßlinie
         canvas.Children.Add(new Line
         {
-            X1 = p1.X, Y1 = yScreen,
-            X2 = p2.X, Y2 = yScreen,
+            X1 = p1.X,
+            Y1 = yScreen,
+            X2 = p2.X,
+            Y2 = yScreen,
             Stroke = strokeColor,
             StrokeThickness = 1.2
         });
@@ -183,4 +189,98 @@ public static class VectorArrow
     //       string dimensionText, Brush? strokeColor = null)
     // zur normgerechten vertikalen Höhenbemaßung links vom Tragwerk.
     // =========================================================================
+
+    /// <summary>
+    /// Zeichnet eine normgerechte vertikale Bemaßungskette nach DIN 406 (Maßhilfslinien, senkrechte Maßlinie mit Pfeilen, Maßtext).
+    /// </summary>
+    public static void AddVerticalDimensionLine(
+        Canvas canvas,
+        Point pBottom,
+        Point pTop,
+        double xScreen,
+        string dimensionText,
+        Brush? strokeColor = null)
+    {
+        strokeColor ??= Brushes.LightGray;
+
+        // 1. Waagerechte Maßhilfslinien (vom Knoten nach links zur Maßlinie)
+        canvas.Children.Add(new Line
+        {
+            X1 = pBottom.X - 4,
+            Y1 = pBottom.Y,
+            X2 = xScreen - 6,
+            Y2 = pBottom.Y,
+            Stroke = strokeColor,
+            StrokeThickness = 1.0,
+            StrokeDashArray = new DoubleCollection { 2, 2 }
+        });
+
+        canvas.Children.Add(new Line
+        {
+            X1 = pTop.X - 4,
+            Y1 = pTop.Y,
+            X2 = xScreen - 6,
+            Y2 = pTop.Y,
+            Stroke = strokeColor,
+            StrokeThickness = 1.0,
+            StrokeDashArray = new DoubleCollection { 2, 2 }
+        });
+
+        // 2. Senkrechte Maßlinie
+        canvas.Children.Add(new Line
+        {
+            X1 = xScreen,
+            Y1 = pBottom.Y,
+            X2 = xScreen,
+            Y2 = pTop.Y,
+            Stroke = strokeColor,
+            StrokeThickness = 1.2
+        });
+
+        // 3. Schlanke Maßpfeile oben und unten
+        double arrowLen = 10.0;
+        double arrowW = 3.0;
+
+        // Pfeil unten (zeigt nach unten zu pBottom)
+        var bottomArrow = new Polygon
+        {
+            Points = new PointCollection
+            {
+                new Point(xScreen, pBottom.Y),
+                new Point(xScreen - arrowW, pBottom.Y - arrowLen),
+                new Point(xScreen + arrowW, pBottom.Y - arrowLen)
+            },
+            Fill = strokeColor
+        };
+        canvas.Children.Add(bottomArrow);
+
+        // Pfeil oben (zeigt nach oben zu pTop)
+        var topArrow = new Polygon
+        {
+            Points = new PointCollection
+            {
+                new Point(xScreen, pTop.Y),
+                new Point(xScreen - arrowW, pTop.Y + arrowLen),
+                new Point(xScreen + arrowW, pTop.Y + arrowLen)
+            },
+            Fill = strokeColor
+        };
+        canvas.Children.Add(topArrow);
+
+        // 4. Zentrierte Maßbeschriftung (links neben der Maßlinie)
+        var textBlock = new TextBlock
+        {
+            Text = dimensionText,
+            Foreground = strokeColor,
+            FontSize = 11,
+            FontWeight = FontWeights.Normal
+        };
+        textBlock.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double textW = textBlock.DesiredSize.Width;
+        double textH = textBlock.DesiredSize.Height;
+
+        Canvas.SetLeft(textBlock, xScreen - textW - 4.0);
+        Canvas.SetTop(textBlock, (pBottom.Y + pTop.Y) / 2.0 - textH / 2.0);
+        canvas.Children.Add(textBlock);
+    }
 }

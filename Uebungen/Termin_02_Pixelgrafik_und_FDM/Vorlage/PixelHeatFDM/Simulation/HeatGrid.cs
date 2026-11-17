@@ -1,3 +1,5 @@
+using System;
+
 namespace PixelHeatFDM.Simulation;
 
 /// <summary>
@@ -23,7 +25,7 @@ public class HeatGrid
     /// <summary>Gitterabstand Delta x = Delta y in Metern [m].</summary>
     public float Dx { get; set; } = 0.001f;
 
-    /// <summary>Temperaturleitfähigkeit alpha = lambda / (rho * c_p) in [m^2/s].</summary>
+    /// <summary>Basis-Temperaturleitfähigkeit alpha = lambda / (rho * c_p) in [m^2/s].</summary>
     public float Alpha { get; set; } = 1.0e-4f;
 
     /// <summary>Zeitschrittweite Delta t in Sekunden [s].</summary>
@@ -41,8 +43,16 @@ public class HeatGrid
     private float[,] _tCurrent;
     private float[,] _tNext;
 
+    // NEU: Ortsabhängiges 2D-Materialgitter (Temperaturleitfähigkeit alpha_xy pro Zelle)
+    private readonly float[,] _alphaMap;
+
     /// <summary>
-    /// CFL-Diffusionszahl: s = alpha * dt / (dx^2).
+    /// Öffentlicher Zugriff auf die Materialkarte (z.B. für den Renderer zur Isolator-Erkennung).
+    /// </summary>
+    public float[,] AlphaMap => _alphaMap;
+
+    /// <summary>
+    /// Globale CFL-Diffusionszahl basierend auf Basis-Alpha: s = alpha * dt / (dx^2).
     /// Für ein stabiles 2D-Verfahren MUSS s <= 0.25 (1/4) gelten!
     /// </summary>
     public float StabilityFactor => (Alpha * Dt) / (Dx * Dx);
@@ -63,6 +73,17 @@ public class HeatGrid
         Height = height;
         _tCurrent = new float[width, height];
         _tNext = new float[width, height];
+
+        // NEU: Initialisierung des Materialgitters mit der Standard-Temperaturleitfähigkeit Alpha
+        _alphaMap = new float[width, height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                _alphaMap[x, y] = Alpha;
+            }
+        }
+
         Reset();
     }
 
@@ -101,7 +122,11 @@ public class HeatGrid
             {
                 if (x >= 0 && x < Width && y >= 0 && y < Height)
                 {
-                    grid[x, y] = temp;
+                    // Nur erwärmen, wenn die Zelle kein Isolator ist
+                    if (_alphaMap[x, y] > 0.0f)
+                    {
+                        grid[x, y] = temp;
+                    }
                 }
             }
         }
@@ -109,27 +134,42 @@ public class HeatGrid
 
     /// <summary>
     /// Führt einen FDM-Zeitschritt über den 5-Punkt-Differenzenstern aus.
-    /// T^{k+1}_{x,y} = T^k_{x,y} + s * (T_{x+1,y} + T_{x-1,y} + T_{x,y+1} + T_{x,y-1} - 4*T_{x,y})
+    /// Berücksichtigt lokale Materialwerte s_xy und spiegelt adiabat an Isolator-Nachbarn.
     /// </summary>
     public void Step()
     {
-        float s = StabilityFactor;
+        float dxSq = Dx * Dx;
 
         // FDM-Berechnung für innere Gitterpunkte (1 .. Width-2, 1 .. Height-2)
         for (int y = 1; y < Height - 1; y++)
         {
             for (int x = 1; x < Width - 1; x++)
             {
-                float tCenter = _tCurrent[x, y];
-                float tRight  = _tCurrent[x + 1, y];
-                float tLeft   = _tCurrent[x - 1, y];
-                float tUp     = _tCurrent[x, y + 1];
-                float tDown   = _tCurrent[x, y - 1];
+                // NEU: Wenn die Zelle selbst ein Isolator ist (alpha == 0), findet keine Wärmeleitung statt
+                float alphaCurrent = _alphaMap[x, y];
+                if (alphaCurrent <= 0.0f)
+                {
+                    _tNext[x, y] = _tCurrent[x, y];
+                    continue;
+                }
 
-                // Laplace-Operator in 2D
+                // NEU: Lokale CFL-Diffusionszahl s_xy = (alpha_xy * dt) / (dx^2)
+                float s_xy = (alphaCurrent * Dt) / dxSq;
+
+                float tCenter = _tCurrent[x, y];
+
+                // NEU: Lokale Neumann-Randbedingung (dT/dn = 0) an Isolator-Wänden:
+                // Wenn ein Nachbar ein Isolator ist (_alphaMap == 0), wird tCenter gespiegelt,
+                // damit kein Wärmestrom in die Wand abfließt.
+                float tRight = _alphaMap[x + 1, y] == 0.0f ? tCenter : _tCurrent[x + 1, y];
+                float tLeft = _alphaMap[x - 1, y] == 0.0f ? tCenter : _tCurrent[x - 1, y];
+                float tUp = _alphaMap[x, y + 1] == 0.0f ? tCenter : _tCurrent[x, y + 1];
+                float tDown = _alphaMap[x, y - 1] == 0.0f ? tCenter : _tCurrent[x, y - 1];
+
+                // Laplace-Operator in 2D mit gespiegelten Nachbarn
                 float laplace = (tRight + tLeft + tUp + tDown - 4.0f * tCenter);
 
-                _tNext[x, y] = tCenter + s * laplace;
+                _tNext[x, y] = tCenter + s_xy * laplace;
             }
         }
 
@@ -149,7 +189,6 @@ public class HeatGrid
     {
         if (Boundary == BoundaryMode.DirichletFixed)
         {
-            // Feste Temperatur an den Rändern
             for (int x = 0; x < Width; x++)
             {
                 grid[x, 0] = AmbientTemperature;
@@ -163,7 +202,6 @@ public class HeatGrid
         }
         else if (Boundary == BoundaryMode.NeumannAdiabatic)
         {
-            // Isolierter Rand (dT/dn = 0): Randwerte übernehmen den Wert des inneren Nachbarn
             for (int x = 0; x < Width; x++)
             {
                 grid[x, 0] = grid[x, 1];
@@ -177,9 +215,6 @@ public class HeatGrid
         }
     }
 
-    /// <summary>
-    /// Berechnet die thermische Summe / Energiebilanz im Gitter (zu Test- und Validierungszwecken).
-    /// </summary>
     public double CalculateTotalHeatSum()
     {
         double sum = 0.0;
@@ -196,33 +231,16 @@ public class HeatGrid
     public float GetTemperature(int x, int y) => _tCurrent[x, y];
     public void SetTemperature(int x, int y, float value) => _tCurrent[x, y] = value;
 
+    // NEU: Methoden zum Setzen und Abfragen des Materialwerts (z. B. für Mausinteraktion)
+    public void SetMaterialAlpha(int x, int y, float alphaValue)
+    {
+        if (x >= 0 && x < Width && y >= 0 && y < Height)
+        {
+            _alphaMap[x, y] = alphaValue;
+        }
+    }
+
+    public float GetMaterialAlpha(int x, int y) => _alphaMap[x, y];
+
     public float[,] GetCurrentGrid() => _tCurrent;
-
-    // =========================================================================
-    // TODO: [Stufe A In-Class Sprint]
-    // 1. Stabilitäts-Stresstest: Erhöhen Sie Dt über CriticalDt (s > 0.25) und
-    //    beobachten Sie das Schachbrett-Oszillationsmuster bis zum Magenta-Überlauf.
-    // 2. Ortsabhängiges Materialgitter: Ergänzen Sie ein Array float[,] _alphaMap,
-    //    sodass Step() lokal mit s_xy = (_alphaMap[x, y] * Dt) / (Dx * Dx) rechnet.
-    //    WICHTIG: Spiegeln Sie an Isolator-Nachbarn (_alphaMap[nx, ny] == 0) die
-    //    Temperatur tCenter (Neumann-Rand dT/dn = 0), damit keine Wärme in die Wand abfließt!
-    // 3. Maus-Interaktion (mit MainWindow.xaml.cs): Erlauben Sie per Linksklick
-    //    das Einzeichnen von 100 °C Hotspots und per Rechtsklick das Setzen von
-    //    Isolator-Wänden (_alphaMap[x, y] = 0).
-    // =========================================================================
-
-    // =========================================================================
-    // TODO: [Stufe B Track A: Industrie - CPU-Kühlkörper-Optimizer]
-    // - Modellieren Sie das 200x200 Materialgitter mit Alpha(x, y):
-    //     Silizium-Die, Wärmeleitpaste (TIM), Kupfer-Heatspreader, 10 Aluminium-Finnen.
-    // - Implementieren Sie den Verlustleistungs-Quellterm dot_q_v im CPU-Die.
-    // - Implementieren Sie Robin-Randbedingungen: -lambda * (dT/dn) = h * (T - T_inf)
-    //   für Lüfterbetrieb (h = 250 W/m^2K) vs. Lüfterausfall (h = 20 W/m^2K).
-    // =========================================================================
-
-    // =========================================================================
-    // TODO: [Stufe B Track B: Simulation Game - Falling Sand / Doom Fire]
-    // - Erweitern Sie das 200x200 Gitter um den Materie-Layer (Luft, Sand, Lava,
-    //   Stein, Holz), Gravitations-Rutschregeln und Doom-Fire-Konvektion.
-    // =========================================================================
 }

@@ -6,11 +6,14 @@ namespace VectorTrussCanvas.Models;
 public class TrussNode
 {
     public int Id { get; set; }
-    public string Name { get; set; }
+    public string Name { get; set; } = string.Empty;
     public double X { get; set; }
     public double Y { get; set; }
     public bool IsFixedSupport { get; set; }
     public bool IsRollerSupport { get; set; }
+
+    // WICHTIG für System.Text.Json: Parameterloser Konstruktor
+    public TrussNode() { }
 
     public TrussNode(int id, string name, double x, double y, bool isFixed = false, bool isRoller = false)
     {
@@ -32,6 +35,9 @@ public class TrussBar
     public int NodeAId { get; set; }
     public int NodeBId { get; set; }
 
+    // WICHTIG für System.Text.Json: Parameterloser Konstruktor
+    public TrussBar() { }
+
     public TrussBar(int id, int nodeAId, int nodeBId)
     {
         Id = id;
@@ -49,6 +55,9 @@ public class TrussLoad
     public double Fx { get; set; }
     public double Fy { get; set; }
 
+    // WICHTIG für System.Text.Json: Parameterloser Konstruktor
+    public TrussLoad() { }
+
     public TrussLoad(int nodeId, double fx, double fy)
     {
         NodeId = nodeId;
@@ -63,9 +72,9 @@ public class TrussLoad
 /// </summary>
 public class TrussGeometry
 {
-    public List<TrussNode> Nodes { get; } = new();
-    public List<TrussBar> Bars { get; } = new();
-    public List<TrussLoad> Loads { get; } = new();
+    public List<TrussNode> Nodes { get; set; } = new();
+    public List<TrussBar> Bars { get; set; } = new();
+    public List<TrussLoad> Loads { get; set; } = new();
 
     /// <summary>
     /// Berechnet die minimale Achsen-parallele BoundingBox aller Knoten [xMin, xMax, yMin, yMax].
@@ -150,5 +159,61 @@ public class TrussGeometry
         truss.Loads.Add(new TrussLoad(7, 0.0, -35.0));
 
         return truss;
+    }
+
+
+// =========================================================================
+// [NEU Track A - Anforderung 1]
+// Drittes industrielles Tragwerksmodell: Asymmetrischer Hallen-Auslegerkran
+// Enthält genau 10 Knoten (U1-U5, O1-O5) und 17 Stäbe (4 Untergurt, 4 Obergurt, 
+// 5 Pfosten, 4 Streben) sowie eine Kranlast am Auslegerkopf.
+// =========================================================================
+public static TrussGeometry CreateCantileverCraneTruss()
+{
+    var truss = new TrussGeometry();
+
+    // 1. Untergurt (Y = 0 m): Festlager bei U1 (0 m), Loselager bei U3 (6 m), Ausleger bis U5 (12 m)
+    truss.Nodes.Add(new TrussNode(1, "U1", 0.0, 0.0, isFixed: true));
+    truss.Nodes.Add(new TrussNode(2, "U2", 3.0, 0.0));
+    truss.Nodes.Add(new TrussNode(3, "U3", 6.0, 0.0, isRoller: true));
+    truss.Nodes.Add(new TrussNode(4, "U4", 9.0, 0.0));
+    truss.Nodes.Add(new TrussNode(5, "U5", 12.0, 0.0)); // Freier Kranausleger-Kopf
+
+    // 2. Obergurt: O1 bis O4 bei Y = 2.5 m, O5 leicht abgesenkt auf Y = 1.2 m (Kranverjüngung)
+    truss.Nodes.Add(new TrussNode(6, "O1", 0.0, 2.5));
+    truss.Nodes.Add(new TrussNode(7, "O2", 3.0, 2.5));
+    truss.Nodes.Add(new TrussNode(8, "O3", 6.0, 2.5));
+    truss.Nodes.Add(new TrussNode(9, "O4", 9.0, 2.5));
+    truss.Nodes.Add(new TrussNode(10, "O5", 12.0, 1.2)); // Spitze verjüngt
+
+    // 3. Untergurtstäbe (4 Stück)
+    truss.Bars.Add(new TrussBar(1, 1, 2));
+    truss.Bars.Add(new TrussBar(2, 2, 3));
+    truss.Bars.Add(new TrussBar(3, 3, 4));
+    truss.Bars.Add(new TrussBar(4, 4, 5));
+
+    // 4. Obergurtstäbe (4 Stück)
+    truss.Bars.Add(new TrussBar(5, 6, 7));
+    truss.Bars.Add(new TrussBar(6, 7, 8));
+    truss.Bars.Add(new TrussBar(7, 8, 9));
+    truss.Bars.Add(new TrussBar(8, 9, 10));
+
+    // 5. Vertikale Pfosten (5 Stück)
+    truss.Bars.Add(new TrussBar(9, 1, 6));
+    truss.Bars.Add(new TrussBar(10, 2, 7));
+    truss.Bars.Add(new TrussBar(11, 3, 8));
+    truss.Bars.Add(new TrussBar(12, 4, 9));
+    truss.Bars.Add(new TrussBar(13, 5, 10));
+
+    // 6. Diagonale Streben (4 Stück)
+    truss.Bars.Add(new TrussBar(14, 1, 7));
+    truss.Bars.Add(new TrussBar(15, 7, 3));
+    truss.Bars.Add(new TrussBar(16, 8, 4));
+    truss.Bars.Add(new TrussBar(17, 9, 5));
+
+    // 7. Vertikale Nutzlast von 45 kN an der Auslegerspitze (Knoten U5)
+    truss.Loads.Add(new TrussLoad(5, 0.0, -45.0));
+
+    return truss;
     }
 }

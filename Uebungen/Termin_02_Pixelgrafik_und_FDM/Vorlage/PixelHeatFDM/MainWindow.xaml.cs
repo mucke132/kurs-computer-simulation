@@ -1,4 +1,6 @@
+using System;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using PixelHeatFDM.Rendering;
@@ -19,10 +21,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        new PixelHeatFDM.TrackA.CoolerWindow().Show();
+
         _grid = new HeatGrid(GridResolution, GridResolution);
         _renderer = new BitmapHeatRenderer(GridResolution, GridResolution);
 
         HeatImage.Source = _renderer.Bitmap;
+
+        // NEU: Maus-Events für interaktives Zeichnen abonnieren
+        HeatImage.MouseDown += HeatImage_MouseDown;
+        HeatImage.MouseMove += HeatImage_MouseMove;
 
         _timer = new DispatcherTimer
         {
@@ -44,6 +52,64 @@ public partial class MainWindow : Window
         _renderer.Render(_grid);
 
         TxtStatus.Text = $"Schritte: {_stepCount} | s = {_grid.StabilityFactor:F4} | Status: {(_grid.IsStable ? "OK" : "INSTABIL")}";
+    }
+
+    // NEU: Reagiert auf den Klick
+    private void HeatImage_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        HandleMousePaint(e);
+    }
+
+    // NEU: Reagiert auf das Ziehen mit gedrückter Maustaste
+    private void HeatImage_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed || e.RightButton == MouseButtonState.Pressed)
+        {
+            HandleMousePaint(e);
+        }
+    }
+
+    // NEU: Berechnet Gitterkoordinaten und zeichnet Hotspots bzw. Isolatoren
+    private void HandleMousePaint(MouseEventArgs e)
+    {
+        if (HeatImage.ActualWidth <= 0 || HeatImage.ActualHeight <= 0) return;
+
+        Point pos = e.GetPosition(HeatImage);
+
+        // Umrechnen der Mausposition auf Gitterkoordinaten [0, Width-1] x [0, Height-1]
+        int gx = (int)(pos.X / HeatImage.ActualWidth * _grid.Width);
+        int gy = (int)(pos.Y / HeatImage.ActualHeight * _grid.Height);
+
+        const int radius = 2; // Pinselradius von 2 Pixeln
+
+        for (int dy = -radius; dy <= radius; dy++)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                int px = gx + dx;
+                int py = gy + dy;
+
+                if (px >= 0 && px < _grid.Width && py >= 0 && py < _grid.Height)
+                {
+                    if (e.LeftButton == MouseButtonState.Pressed)
+                    {
+                        // Linksklick: 100 °C Hitzequelle einzeichnen
+                        _grid.SetTemperature(px, py, 100.0f);
+                    }
+                    else if (e.RightButton == MouseButtonState.Pressed)
+                    {
+                        // Rechtsklick: Isolator-Wand (alpha = 0) einzeichnen
+                        _grid.SetMaterialAlpha(px, py, 0.0f);
+                    }
+                }
+            }
+        }
+
+        // Auch im pausierten Zustand sofort die Änderung rendern
+        if (!_timer.IsEnabled)
+        {
+            _renderer.Render(_grid);
+        }
     }
 
     private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -1,3 +1,4 @@
+using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -15,6 +16,7 @@ public class BitmapHeatRenderer
     private readonly int _width;
     private readonly int _height;
     private readonly uint[] _pixelBuffer;
+    private readonly uint[] _colorLut = new uint[256];
 
     public WriteableBitmap Bitmap => _bitmap;
 
@@ -24,33 +26,48 @@ public class BitmapHeatRenderer
         _height = height;
         _bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
         _pixelBuffer = new uint[width * height];
+
+        // Vorberechnung der 256-Farben Look-Up-Table (LUT) für O(1)-Zugriff
+        for (int i = 0; i < 256; i++)
+        {
+            float normTemp = i / 255.0f;
+            _colorLut[i] = MapTemperatureToColor(normTemp, 0.0f, 1.0f);
+        }
     }
 
-    /// <summary>
-    /// Überträgt das 2D-Temperaturgitter in den Bitmap-BackBuffer.
-    /// </summary>
     public unsafe void Render(HeatGrid grid, float minTemp = 20.0f, float maxTemp = 100.0f)
     {
         float[,] tData = grid.GetCurrentGrid();
+        float[,] alphaMap = grid.AlphaMap; // NEU: Zugriff auf das 2D-Materialgitter
         float range = Math.Max(maxTemp - minTemp, 1e-4f);
 
-        // TODO: [Stufe A In-Class Sprint]
-        // Ersetzen Sie den direkten Aufruf von MapTemperatureToColor(...) pro Pixel
-        // durch eine im Konstruktor vorberechnete 256-Farben Look-Up-Table (uint[256] _colorLut)
-        // für O(1)-Speicherzugriff (analog zu Abschnitt 2.4 der Vorlesungsfolien)
-        // und färben Sie Isolator-Wände (Alpha == 0) dunkelgrau (0xFF404040).
-        // Farbkonvertierung in Zwischenpuffer (0 GC Allocations)
         int index = 0;
         for (int y = 0; y < _height; y++)
         {
             for (int x = 0; x < _width; x++)
             {
+                // NEU: Wenn Zelle ein Isolator ist, dunkelgrau färben
+                if (alphaMap != null && alphaMap[x, y] == 0.0f)
+                {
+                    _pixelBuffer[index++] = 0xFF404040u;
+                    continue;
+                }
+
                 float t = tData[x, y];
-                _pixelBuffer[index++] = MapTemperatureToColor(t, minTemp, range);
+
+                if (float.IsNaN(t) || float.IsInfinity(t))
+                {
+                    _pixelBuffer[index++] = 0xFFFF00FFu; // Magenta = Instabilität
+                }
+                else
+                {
+                    int lutIndex = (int)Math.Clamp((t - minTemp) / range * 255.0f, 0.0f, 255.0f);
+                    _pixelBuffer[index++] = _colorLut[lutIndex];
+                }
             }
         }
 
-        // Kopieren in den unmanaged BackBuffer der WriteableBitmap
+        // Unverändert: Lock & BackBuffer-Copy
         _bitmap.Lock();
         try
         {
@@ -84,7 +101,7 @@ public class BitmapHeatRenderer
     {
         // Numerische Instabilitäten (NaN oder Unendlich) abfangen und auffällig färben (z. B. Magenta)
         if (float.IsNaN(temp) || float.IsInfinity(temp))
-            return 0xFFFF00FF; // Magenta = Instabilitätsalarm!
+            return 0xFFFF00FFu; // Magenta = Instabilitätsalarm!
 
         float norm = Math.Clamp((temp - minTemp) / range, 0.0f, 1.0f);
 

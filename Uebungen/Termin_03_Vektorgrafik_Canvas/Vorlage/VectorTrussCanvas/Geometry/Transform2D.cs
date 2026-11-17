@@ -19,9 +19,31 @@ public class Transform2D
     public double MarginX { get; set; } = 50.0;
     public double MarginY { get; set; } = 50.0;
 
-    public double Scale { get; private set; } = 1.0;
+    // =========================================================================
+    // [NEU Track A] Zoom- und Pan-Eigenschaften:
+    // BaseScale berechnet den Basis-Skalierungsfaktor aus dem Bounding-Box Auto-Fit.
+    // Scale berücksichtigt nun zusätzlich den dynamischen Zoomfaktor des Benutzers.
+    // =========================================================================
+    public double BaseScale { get; private set; } = 1.0;
+    public double ZoomFactor { get; set; } = 1.0;
+    public double Scale => BaseScale * ZoomFactor;
+
     public double OffsetX { get; private set; } = 0.0;
     public double OffsetY { get; private set; } = 0.0;
+
+    // [NEU Track A] Manuelle Kamera-Verschiebungen in Pixeln (Panning mit rechter Maustaste)
+    public double PanX { get; set; } = 0.0;
+    public double PanY { get; set; } = 0.0;
+
+    /// <summary>
+    /// [NEU Track A] Setzt Zoom und Verschiebung wieder auf Standardwerte zurück.
+    /// </summary>
+    public void ResetView()
+    {
+        ZoomFactor = 1.0;
+        PanX = 0.0;
+        PanY = 0.0;
+    }
 
     /// <summary>
     /// Aktualisiert die Transformationsmatrix anhand der aktuellen Bounding-Box und Canvas-Größe.
@@ -44,14 +66,32 @@ public class Transform2D
         // Isotropes Skalieren: Seitenverhältnis bleibt 1:1 erhalten
         double sx = availW / worldW;
         double sy = availH / worldH;
-        Scale = Math.Min(sx, sy);
+
+        // [GEÄNDERT Track A] Basis-Skalierung sichern, damit ZoomFactor multiplikativ wirkt
+        BaseScale = Math.Min(sx, sy);
 
         double drawnW = worldW * Scale;
         double drawnH = worldH * Scale;
 
-        // Zentrierung im Canvas
-        OffsetX = (CanvasWidth - drawnW) / 2.0;
-        OffsetY = (CanvasHeight - drawnH) / 2.0;
+        // [GEÄNDERT Track A] PanX und PanY addieren, um Kamera-Panning zu ermöglichen
+        OffsetX = (CanvasWidth - drawnW) / 2.0 + PanX;
+        OffsetY = (CanvasHeight - drawnH) / 2.0 + PanY;
+    }
+
+    /// <summary>
+    /// [NEU Track A] Zoomt zentriert um die aktuelle Bildschirmposition des Mauszeigers.
+    /// Verhindert, dass der Bildinhalt beim Rein- oder Rauszoomen unkontrolliert wegwandert.
+    /// </summary>
+    public void ZoomAt(Point screenCenter, double factor)
+    {
+        double oldScale = Scale;
+        // Zoomfaktor auf sinnvolle Grenzen begrenzen (0.2x bis 10.0x)
+        ZoomFactor = Math.Clamp(ZoomFactor * factor, 0.2, 10.0);
+        double scaleRatio = Scale / oldScale;
+
+        // Verschiebung anpassen, sodass der Punkt unter dem Mauszeiger fixiert bleibt
+        PanX = screenCenter.X - (screenCenter.X - PanX) * scaleRatio;
+        PanY = screenCenter.Y - (screenCenter.Y - PanY) * scaleRatio;
     }
 
     /// <summary>
