@@ -38,6 +38,9 @@ const puppeteer = requireLocalOrGlobal('puppeteer');
 const marked = requireLocalOrGlobal('marked');
 const katex = requireLocalOrGlobal('katex');
 const hljs = requireLocalOrGlobal('highlight.js');
+const MERMAID_JS_PATH = require.resolve('mermaid/dist/mermaid.min.js', {
+  paths: [__dirname, path.resolve(__dirname, '..'), ROAMING_NPM]
+});
 
 const CHROME_PATHS = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -347,6 +350,10 @@ function renderAufgabenblattToHtml(mdContent, terminTitle) {
   renderer.code = function(tokenOrCode, lang) {
     let code = typeof tokenOrCode === 'object' ? tokenOrCode.text : tokenOrCode;
     let language = (typeof tokenOrCode === 'object' ? tokenOrCode.lang : lang) || '';
+    if (language.toLowerCase() === 'mermaid') {
+      const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `<div class="mermaid">${escaped}</div>`;
+    }
     let highlighted = '';
     if (language && hljs.getLanguage(language)) {
       try {
@@ -610,6 +617,19 @@ function buildExerciseDocument(renderedBody, terminTitle) {
       font-size: 1.05em;
     }
 
+    .mermaid {
+      display: flex;
+      justify-content: center;
+      margin: 10px 0 12px 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .mermaid svg {
+      max-width: 100%;
+      height: auto;
+    }
+
     a {
       color: #0969da;
       text-decoration: none;
@@ -677,6 +697,31 @@ async function exportAllExercises(browser, filterTermin = null) {
       fs.writeFileSync(tmpHtml, fullHtml, 'utf8');
 
       await page.goto('file:///' + tmpHtml.replace(/\\/g, '/'), { waitUntil: 'networkidle0' });
+
+      if (fullHtml.includes('class="mermaid"') && MERMAID_JS_PATH) {
+        await page.addScriptTag({ path: MERMAID_JS_PATH });
+        await page.evaluate(async () => {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: 'base',
+            flowchart: {
+              useMaxWidth: false,
+              padding: 12,
+              nodeSpacing: 36,
+              rankSpacing: 36
+            },
+            themeVariables: {
+              primaryColor: '#eff6ff',
+              primaryBorderColor: '#2563eb',
+              primaryTextColor: '#0f172a',
+              lineColor: '#475569',
+              fontFamily: 'Segoe UI, Arial, sans-serif',
+              fontSize: '12.5px'
+            }
+          });
+          await mermaid.run();
+        });
+      }
 
       await page.pdf({
         path: exportPdfNamed,

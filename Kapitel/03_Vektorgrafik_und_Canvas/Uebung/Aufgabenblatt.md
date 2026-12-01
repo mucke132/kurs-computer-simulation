@@ -3,17 +3,21 @@
 **Lehrveranstaltung:** Systemsimulation / Digitaler Zwilling  
 **Studiengang:** B.Sc. Automatisierungstechnik, 5. Semester  
 **Institution:** Fachhochschule Oberösterreich – Campus Wels  
-**Bearbeitungsform:** Zweistufige Hausübung im festen 2er-Team (1 Woche):
-- **Stufe 1 (Basisaufgabe):** Gemeinsames Fundament auf der C#-Vorlage (Richtwert ca. 60 Min. zu Hause)
-- **Stufe 2 (Vertiefungsaufgabe / Track-Ausbau):** Wahlmodell Track A (Industrie) **ODER** Track B (Simulation Game) (Richtwert ca. 3–4 h zu Hause)
-**Technologie-Vorgabe:** C# 12 / .NET 8 oder .NET 10, WPF mit `System.Windows.Controls.Canvas` und 2D-Vektorprimitiven (`Line`, `Path`, `Polygon`, `Ellipse`).  
-> [!CAUTION]
-> **Vorgreif-Sperre & Didaktische Kausalitäts-Sperre für Termin 03:**  
-> In dieser Einheit steht ausschließlich die **reine geometrische 2D-Vektorgrafik und Interaktion** im Fokus!  
-> Es dürfen **KEINE Steifigkeitsmatrizen**, **KEINE Cholesky-Zerlegungen** und **KEINE Stabkräfteberechnungen** implementiert werden! (Die mechanisch-statische FEM-Berechnung erfolgt erst in Einheit 07).  
+**Bearbeitungsform:** Zweistufige Hausübung im 2er-Team (1 Woche)
+
+| Stufe | Richtwert | Thema / Inhalt |
+| :--- | :--- | :--- |
+| **Stufe 1 (Basisaufgabe)** | ca. 60 Min. | `Transform2D`, `TrussGeometry`, DIN-406-Bemaßung & Jitter-Fix auf `VectorTrussCanvas.sln` (`1.1`–`1.4`) |
+| **Stufe 2 – Track A (Industrie)** | ca. 3–4 h *(Wahl)* | Interaktiver 2D-CAD Tragwerks-Inspektor & Last-Editor |
+| **Stufe 2 – Track B (Simulation Game)** | ca. 3–4 h *(Wahl)* | „Poly Bridge“ Blueprint-Baumeister |
+
+> [!IMPORTANT]
+> **Technische Rahmenbedingungen**
+> - **Plattform & Projekt:** C# 12 / .NET 8 oder .NET 10, bereitgestellte WPF-Projektmappe (ohne zusätzliche NuGet-Pakete)
+> - **Zugelassene APIs:** `System.Windows.Controls.Canvas`, 2D-Vektorprimitive (`Line`, `Path`, `Polygon`, `Ellipse`), `DrawingVisual`
+> - **Abgrenzung:** Reiner Fokus auf 2D-Vektorgeometrie, Transformation und Interaktion — ohne mechanische Statik- oder Gleichungslöser  
 > Zudem gilt: **KEIN** ScottPlot, **KEIN** SharpGL 3D, **KEIN** Multithreading!
 
----
 
 ## 1. Lernziele (Intended Learning Outcomes - ILOs)
 
@@ -24,7 +28,6 @@ Nach erfolgreicher Bearbeitung dieses Aufgabenblattes können Sie:
 4. **Normgerechte Bemaßungsketten (DIN 406):** Technische Maßhilfslinien, Maßlinien mit Pfeilen und zentrierte Maßbeschriftungen vektorbasiert generieren.
 5. **Flüssige Canvas-Interaktivität:** Geometrieknoten per Mouse-Drag-and-Drop in Echtzeit verschieben, ohne Render-Artefakte oder Speicherlecks zu erzeugen.
 
----
 
 ## 2. Mathematische Grundlagen
 
@@ -57,7 +60,6 @@ $$\phi_{\text{screen}} = \operatorname{atan2}(-F_y, F_x) = \operatorname{atan2}(
 Die beiden Flügelpunkte $\vec{p}_{\text{left}}$ und $\vec{p}_{\text{right}}$ einer geschlossenen Pfeilspitze mit fester Pixel-Länge $L_{\text{tip}}$ und Halbwinkel $\beta$ (typisch $15^\circ \approx 0{,}26\,\text{rad}$) werden über Drehmatrizen im Screen Space relativ zur Spitze $\vec{p}_{\text{tip}}$ berechnet:
 $$\vec{p}_{\text{left}} = \vec{p}_{\text{tip}} - L_{\text{tip}} \begin{bmatrix} \cos(\phi_{\text{screen}} - \beta) \\ \sin(\phi_{\text{screen}} - \beta) \end{bmatrix}, \quad \vec{p}_{\text{right}} = \vec{p}_{\text{tip}} - L_{\text{tip}} \begin{bmatrix} \cos(\phi_{\text{screen}} + \beta) \\ \sin(\phi_{\text{screen}} + \beta) \end{bmatrix}$$
 
----
 
 ## 3. Stufe 1: Basisaufgabe (Gemeinsames Fundament auf der C#-Vorlage, Richtwert ca. 60 Min.)
 
@@ -87,7 +89,6 @@ Die Vorlage enthält bereits die Basisklasse `Transform2D`, das Dreieckstragwerk
    - **Ihre Lösung:** Berechnen Sie `var (xMin, xMax, yMin, yMax) = _truss.GetBounds();` weiterhin für die Live-Maßketten, rufen Sie `_transform.Update(...)` in `Redraw()` aber **nur dann** auf, wenn gerade **kein** Knoten gezogen wird (`if (_draggedNode == null)`). Erst beim Loslassen der Maustaste (`TrussCanvas_MouseUp`) darf das Auto-Fit auf die neue Bounding Box nachgeführt werden! Erhöhen Sie zudem die Koordinaten-Rundung in `TrussCanvas_MouseMove` von Zentimetern auf **Millimeter-Auflösung (`Math.Round(worldX, 3)` und `:F3`)**.
    - **Automatisierte Unit-Test-Verifikation:** Öffnen Sie im Testprojekt `VectorTrussCanvas.Tests/GeometryTests.cs` die Methode `Test_Stage1_GoldenReference_And_BarLengths()`, kommentieren Sie dort den vorbereiteten `TODO [Stufe 1 - Aufgabe 1.4]`-Testblock für `GetBarLength(...)` ein und führen Sie im Vorlagenordner `dotnet test` aus, bis alle **5 Unit-Tests** in `VectorTrussCanvas.Tests` grün durchlaufen!
 
----
 
 ## 4. Stufe 2: Vertiefungsaufgabe / Track-Ausbau (Wahlmodell: Track A ODER Track B)
 
@@ -96,21 +97,15 @@ Die Vorlage enthält bereits die Basisklasse `Transform2D`, das Dreieckstragwerk
 > Wählen Sie als 2er-Team für die Hausübung **entweder Track A (Industrie)** ODER **Track B (Simulation Game)**.  
 > Beide Tracks bauen direkt auf Ihrem Ergebnis aus Stufe 1 (`VectorTrussCanvas.sln`) auf, haben exakt denselben Umfang (4 Arbeitspakete) und führen zur Höchstpunktzahl (10 Punkte).
 
-```
-                    ┌──────────────────────────────────────────────┐
-                    │ WÄHLEN SIE GENAU EINEN DER BEIDEN TRACKS:    │
-                    └──────────────────────┬───────────────────────┘
-                                           │
-                 ┌─────────────────────────┴─────────────────────────┐
-                 ▼                                                   ▼
-┌─────────────────────────────────┐                 ┌─────────────────────────────────┐
-│  Track A: Industrie & CAD       │                 │  Track B: Simulation Game       │
-│  2D-CAD Tragwerks-Inspektor mit │                 │  Poly Bridge Blueprint-         │
-│  DIN 406, Last-Editor & Zoom    │                 │  Baumeister (Snap, Budget, JSON)│
-└─────────────────────────────────┘                 └─────────────────────────────────┘
+```mermaid
+flowchart TD
+    Choice(["<b>Wählen Sie genau einen Track</b><br/><i>Stufe 2 · Wahlmodell</i>"]) -->|Industrie-Fokus| A["<b>Track A: Industrie</b><br/><i>Interaktiver 2D-CAD Tragwerks-Inspektor & Last-Editor</i>"]
+    Choice -->|Game-Fokus| B["<b>Track B: Simulation Game</b><br/><i>„Poly Bridge“ Blueprint-Baumeister</i>"]
+    style Choice fill:#f8fafc,stroke:#475569,stroke-width:2px,color:#0f172a
+    style A fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a8a
+    style B fill:#f0fdf4,stroke:#15803d,stroke-width:2px,color:#14532d
 ```
 
----
 
 ### Track A (Industrie): Interaktiver 2D-CAD Tragwerks-Inspektor & Last-Editor
 
@@ -131,7 +126,6 @@ In der Tragwerksplanung werden Brücken- und Hallenträger als normgerechte 2D-V
    - Frieren Sie statisch verwendete `SolidColorBrush`-Instanzen ein (`Freeze()`), um GC-Allokationen beim Dragging zu minimieren.
    - Fügen Sie zwei Buttons **„JSON Speichern“** und **„JSON Laden“** hinzu, mit denen das aktuelle Tragwerk (Knoten, Stäbe, Lager, Lasten) als `.json`-Datei exportiert und wieder eingeladen werden kann.
 
----
 
 ### Track B (Simulation Game): „Poly Bridge“ Blueprint-Baumeister
 
@@ -152,7 +146,6 @@ Im Konstruktionsmodus von Physik-Brückenbauspielen (*Poly Bridge*, *Bridge Cons
    - Frieren Sie statisch verwendete `SolidColorBrush`-Instanzen ein (`Freeze()`), um GC-Allokationen beim Zeichnen zu minimieren.
    - Fügen Sie zwei Buttons **„JSON Speichern“** und **„JSON Laden“** hinzu, mit denen der konstruierte Brücken-Entwurf (Knoten, Stäbe, Lager, Lasten) als `.json`-Datei für den LKW-Überfahrt-Test in Einheit 07 gespeichert und geladen werden kann.
 
----
 
 ## 5. Akzeptanzkriterien & Bewertungsrubrik (10 Punkte)
 
@@ -165,7 +158,6 @@ Im Konstruktionsmodus von Physik-Brückenbauspielen (*Poly Bridge*, *Bridge Cons
 | **JSON-Persistenz, Unit-Tests & Code-Qualität (Aufgabe 1.4 & A.4/B.4)** | 2 P. | Grüne Unit-Test-Suite (`VectorTrussCanvas.Tests` / `dotnet test`), funktionierender JSON-Export/Import (`System.Text.Json`), eingefrorene Brushes (`Freeze()`) und kurze `README.md`. |
 | **Gesamt** | **10 P.** | **100 % der Übungseinheit** |
 
----
 
 ## 6. Online-Recherche-Box
 
@@ -178,7 +170,6 @@ Im Konstruktionsmodus von Physik-Brückenbauspielen (*Poly Bridge*, *Bridge Cons
   - `calculate polygon arrowhead rotation vector geometry C#`
   - `WPF Canvas interactive drag and drop line node update`
 
----
 
 ## 7. Vibe-Coding Prompting-Tipps
 
@@ -195,7 +186,6 @@ Implementiere für Track A die zweistufige DIN-406-Untergurtbemaßung, das Ziehe
 Ergänze zudem den JSON-Import/Export mit System.Text.Json und binde KEINE FEM- oder Statikbibliotheken ein.
 ```
 
----
 
 ## 8. 🔍 Leitfragen für den Live-Showcase & Code-Defense (Säule 2b)
 
@@ -203,7 +193,7 @@ Ergänze zudem den JSON-Import/Export mit System.Text.Json und binde KEINE FEM- 
    *„Ziehen Sie das Anwendungsfenster am Rand ganz schmal und breit: Behalten die Träger-Dreiecke, Bemaßungen und das Konstruktionsraster ihre exakten Winkel und Proportionen, ohne zu verzerren?“*
 2. **Pfeilspitzen-Invarianz & Längengrenzen:**  
    *„Behält in Track A die Pfeilspitze beim Ziehen der Kraft konstant ihre 14 Pixel Kantenlänge? Färbt sich in Track B die Vorschau-Linie ab exakt $L > 4{,}00\,\text{m}$ rot und blockiert den Bau?“*
-3. **Kausalitäts- und Vorgreif-Check:**  
-   *„Wurde die Vorgreif-Sperre strikt eingehalten (kein vorzeitiges Lösen von Gleichungssystemen oder FEM-Rechnungen vor T07)? Konzentriert sich die Architektur rein auf saubere Vektordarstellung, Transformation und Interaktion?“*
+3. **Architektur- und Fokus-Check:**  
+   *„Konzentriert sich die Architektur rein auf saubere 2D-Vektordarstellung, Transformation und Interaktion (ohne eigene Statik- oder Gleichungslöser)?“*
 4. **Performance beim Drag-and-Drop:**  
    *„Werden Brushes/Pens vorab eingefroren (`Freeze()`) und bleibt das Koordinatensystem während des Ziehens eines Knotens ruhig, ohne unter dem Mauszeiger wegzuspringen?“*

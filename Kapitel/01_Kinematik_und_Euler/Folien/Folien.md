@@ -29,7 +29,7 @@ Dieses Kapitel umfasst die folgenden Abschnitte:
 
 <!-- _class: recap -->
 
-### Rückblick & Brücke: Wo stehen wir in der Vorlesung?
+### Kontext & Einordnung: Von der Problemstellung zum numerischen Integrator
 
 <div class="columns top">
 <div class="two">
@@ -317,7 +317,7 @@ Diese Unterscheidung ist vor allem bei **dynamischen Modellen** relevant:
 
 <!-- _class: activity -->
 
-### Mitmach-Impuls (3 Min.): Welcher Modelltyp passt?
+### Frage: Welcher Modelltyp passt zur Systemklasse?
 
 Ordnen Sie diese drei technischen Systeme gemeinsam (oder kurz für sich) den Modellkategorien zu (*statisch/dynamisch*, *kontinuierlich/diskret*, *deterministisch/stochastisch*):
 
@@ -444,7 +444,7 @@ $$y_{k+1} = y_k + \Delta t \cdot f(t_k, y_k), \quad t_{k+1} = t_k + \Delta t$$
 
 <!-- _class: activity -->
 
-### Mitmach-Impuls (3 Min.): Einen Euler-Schritt von Hand rechnen
+### Aufgabe: Expliziten Euler-Schritt von Hand berechnen
 
 Gegeben sei das lineare Abkling-Modell $\dot{y}(t) = -2\,y(t)$ mit Startwert $y_0 = 10$ (analytische Referenz: $y(t) = 10\,e^{-2t}$):
 
@@ -718,7 +718,7 @@ Der Begriff wurde maßgeblich von **Dr. Michael Grieves** (University of Michiga
 
 <!-- _class: activity -->
 
-### Mitmach-Impuls (3 Min.): CAD-Modell vs. Digitaler Zwilling
+### Frage: CAD-Modell vs. Digitaler Zwilling
 
 Ein Sondermaschinenbauer besitzt ein detailliertes 3D-CAD-Modell einer Förderanlage auf dem Server, während die echte Anlage in der Halle läuft. Diskutieren Sie kurz zu zweit (oder für sich):
 
@@ -985,7 +985,7 @@ Nach dem Fundament erarbeiten wir zuerst die Werkzeuge und dann die Modellarten:
 <div class="columns">
 <div class="two">
 
-#### Stufe 2 – Track A: Industrie & Mechatronik
+#### Stufe 2 – Track A: Hydraulikzylinder-Endlagendämpfung
 **Hydraulikzylinder-Endlagendämpfung (`A.1`–`A.4`)**
 - $m \ddot{x} = F_{\text{vor}} - F_{\text{dämpf}}(x,v) - F_{\text{anschlag}}(x)$
 - Nichtlineare viskose & Blendenreibung
@@ -996,7 +996,7 @@ Nach dem Fundament erarbeiten wir zuerst die Werkzeuge und dann die Modellarten:
 </div>
 <div class="two">
 
-#### Stufe 2 – Track B: Simulation Game
+#### Stufe 2 – Track B: Retro Artillery Duel
 **Retro Artillery Duel mit Newton-Drag (`B.1`–`B.4`)**
 - $\ddot{\mathbf{r}} = \mathbf{g} - \frac{\rho c_{\text{w}} A}{2m} \|\mathbf{v}_{\text{rel}}\| \mathbf{v}_{\text{rel}}$
 - Stochastischer Wind $\vec{w} = [w_x, 0]^\top$
