@@ -150,15 +150,15 @@ public class SceneGraphTests
         Assert.AreEqual(0.5f, grabbedWorldPos.Y, 1e-5f);
         Assert.AreEqual(-0.4f, grabbedWorldPos.Z, 1e-5f);
 
-        // 2. TODO [Stufe 1 - Aufgabe 1.4]:
-        // Kommentieren Sie nach Implementierung von OrbitCamera.Pan(...) (Aufgabe 1.2)
-        // die folgenden Assertions ein, um Ihre Panning-Formel mit dotnet test zu prüfen:
-        /*
+        // ===================== NEU [Stufe 1.4] – START =====================
+        // (TODO-Kommentar der Vorlage ersetzt, Assertions einkommentiert: /* ... */ entfernt)
+        // 2. Panning-Test für OrbitCamera.Pan(...) aus Aufgabe 1.2:
+        // Bei theta = 0° ist cos θ = 1 und sin θ = 0 -> Pan(2, 1.5) muss LookAt = (-2.0, 1.5, 0.0) ergeben.
         var camera = new OrbitCamera { AzimuthDeg = 0.0, LookAtX = 0.0, LookAtY = 0.0, LookAtZ = 0.0 };
         camera.Pan(deltaRight: 2.0, deltaUp: 1.5);
         Assert.AreEqual(-2.0, camera.LookAtX, 1e-5, "Bei theta = 0° verschiebt Pan(2, 1.5) LookAtX um -2.");
         Assert.AreEqual(1.5, camera.LookAtY, 1e-5, "Pan(2, 1.5) verschiebt LookAtY um +1.5.");
         Assert.AreEqual(0.0, camera.LookAtZ, 1e-5, "Bei theta = 0° bleibt LookAtZ unverändert.");
-        */
+        // ===================== NEU [Stufe 1.4] – ENDE ======================
     }
 }

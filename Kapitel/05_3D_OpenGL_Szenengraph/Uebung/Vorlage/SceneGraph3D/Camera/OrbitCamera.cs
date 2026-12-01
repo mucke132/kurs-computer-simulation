@@ -89,10 +89,24 @@ public class OrbitCamera
     /// </summary>
     public void Pan(double deltaRight, double deltaUp)
     {
-        // TODO [Stufe 1 - Aufgabe 1.2]:
-        // Berechnen Sie thetaRad aus _azimuthDeg und verschieben Sie LookAtX, LookAtZ und LookAtY:
-        // LookAtX -= deltaRight * Math.Cos(thetaRad);
-        // LookAtZ += deltaRight * Math.Sin(thetaRad);
-        // LookAtY += deltaUp;
+        // ===================== NEU [Stufe 1.2] – START =====================
+        // (ersetzt den TODO-Kommentar der Vorlage)
+        // Horizontale Blickrichtung theta (Azimut) in Radiant
+        double thetaRad = _azimuthDeg * Math.PI / 180.0;
+
+        // Seitwärts-Verschiebung quer zur Blickrichtung in der X/Z-Ebene:
+        // Der "Rechts"-Vektor der Kamera ist (cos θ, 0, -sin θ) -> Zielpunkt entgegen verschieben,
+        // damit sich die Szene beim Ziehen mit der Maus "mitbewegt" (Grab-Gefühl).
+        //   Δx_look = -Δright · cos θ
+        //   Δz_look = +Δright · sin θ
+        LookAtX -= deltaRight * Math.Cos(thetaRad);
+        LookAtZ += deltaRight * Math.Sin(thetaRad);
+
+        // Vertikale Verschiebung entlang der Welt-Y-Achse: Δy_look = Δup
+        LookAtY += deltaUp;
+
+        // Hinweis: Die Kamera (Eye) wird in GetEyePosition() relativ zum LookAt-Punkt berechnet
+        // und wandert dadurch automatisch mit – Azimut, Elevation und Distanz bleiben unverändert.
+        // ===================== NEU [Stufe 1.2] – ENDE ======================
     }
 }
